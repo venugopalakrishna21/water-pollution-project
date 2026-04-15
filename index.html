@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Smart Industrial Wastewater Monitoring Dashboard — AI-powered water quality classification and treatment recommendations by Team Pootugallu.">
+    <title>Smart Wastewater Monitor — Team Pootugallu</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        /* ══════════════════════════════════════════════════════════
+           DESIGN SYSTEM — Variables
+           ══════════════════════════════════════════════════════════ */
+        :root {
+            --bg-primary: #0a0e1a;
+            --bg-secondary: #111827;
+            --bg-card: #1a2035;
+            --bg-card-hover: #1e2642;
+            --bg-input: #0f1729;
+            --border-color: #2a3555;
+            --border-glow: #3b82f6;
+            --text-primary: #f0f4ff;
+            --text-secondary: #8b98b8;
+            --text-muted: #5b6a8a;
+            --accent-blue: #3b82f6;
+            --accent-cyan: #06b6d4;
+            --accent-green: #10b981;
+            --accent-orange: #f59e0b;
+            --accent-red: #ef4444;
+            --accent-purple: #8b5cf6;
+            --safe-color: #10b981;
+            --safe-bg: rgba(16, 185, 129, 0.12);
+            --moderate-color: #f59e0b;
+            --moderate-bg: rgba(245, 158, 11, 0.12);
+            --critical-color: #ef4444;
+            --critical-bg: rgba(239, 68, 68, 0.12);
+            --gradient-primary: linear-gradient(135deg, #3b82f6, #06b6d4);
+            --gradient-safe: linear-gradient(135deg, #10b981, #06d6a0);
+            --gradient-moderate: linear-gradient(135deg, #f59e0b, #fbbf24);
+            --gradient-critical: linear-gradient(135deg, #ef4444, #f97316);
+            --shadow-lg: 0 20px 40px rgba(0,0,0,0.4);
+            --shadow-glow: 0 0 30px rgba(59,130,246,0.15);
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --radius-xl: 20px;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* ══════════════════════════════════════════════════════════
+           BASE RESET & TYPOGRAPHY
+           ══════════════════════════════════════════════════════════ */
+        *, *::before, *::after {
+            margin: 0; padding: 0; box-sizing: border-box;
+        }
+        html { scroll-behavior: smooth; }
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Animated gradient background */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(ellipse 80% 50% at 20% 10%, rgba(59,130,246,0.08), transparent 60%),
+                radial-gradient(ellipse 60% 40% at 80% 80%, rgba(6,182,212,0.06), transparent 50%),
+                radial-gradient(ellipse 40% 30% at 50% 50%, rgba(139,92,246,0.04), transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ══════════════════════════════════════════════════════════
+           CRITICAL ALERT BANNER
+           ══════════════════════════════════════════════════════════ */
+        #critical-banner {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            z-index: 9999;
+            background: linear-gradient(90deg, #dc2626, #ef4444, #dc2626);
+            background-size: 200% 100%;
+            animation: bannerSlide 3s linear infinite;
+            padding: 14px 24px;
+            text-align: center;
+            font-weight: 700;
+            font-size: 0.95rem;
+            color: #fff;
+            letter-spacing: 0.5px;
+            box-shadow: 0 4px 20px rgba(239,68,68,0.4);
+        }
+        #critical-banner.show { display: flex; align-items: center; justify-content: center; gap: 12px; }
+        #critical-banner .close-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: #fff;
+            width: 28px; height: 28px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1rem;
+            display: flex; align-items: center; justify-content: center;
+            transition: var(--transition);
+            position: absolute;
+            right: 20px;
+        }
+        #critical-banner .close-btn:hover { background: rgba(255,255,255,0.35); }
+        @keyframes bannerSlide { 0%{background-position:0% 50%} 100%{background-position:200% 50%} }
+
+        /* ══════════════════════════════════════════════════════════
+           LAYOUT
+           ══════════════════════════════════════════════════════════ */
+        .app-container {
+            position: relative;
+            z-index: 1;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        /* Header */
+        .app-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 0 32px;
+        }
+        .app-header .brand {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .app-header .logo {
+            width: 52px; height: 52px;
+            background: var(--gradient-primary);
+            border-radius: var(--radius-md);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.6rem;
+            box-shadow: 0 8px 24px rgba(59,130,246,0.3);
+        }
+        .app-header h1 {
+            font-size: 1.6rem;
+            font-weight: 800;
+            background: var(--gradient-primary);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.5px;
+        }
+        .app-header .subtitle {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-weight: 500;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+        .header-status {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 18px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+        }
+        .status-dot {
+            width: 10px; height: 10px;
+            border-radius: 50%;
+            background: var(--accent-green);
+            animation: pulse 2s ease-in-out infinite;
+        }
+        .status-dot.offline { background: var(--accent-red); animation: none; }
+        @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.85)} }
+
+        /* Grid */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 24px;
+        }
+        @media (max-width: 1024px) {
+            .dashboard-grid { grid-template-columns: 1fr; }
+        }
+
+        /* Cards */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-xl);
+            padding: 28px;
+            transition: var(--transition);
+        }
+        .card:hover {
+            border-color: rgba(59,130,246,0.3);
+            box-shadow: var(--shadow-glow);
+        }
+        .card-title {
+            font-size: 0.85rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-secondary);
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .card-title .icon { font-size: 1rem; }
+
+        /* ══════════════════════════════════════════════════════════
+           INPUT FORM
+           ══════════════════════════════════════════════════════════ */
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+        .form-group {
+            position: relative;
+        }
+        .form-group label {
+            display: block;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+        }
+        .form-group label .unit {
+            font-weight: 400;
+            color: var(--text-muted);
+            font-size: 0.7rem;
+        }
+        .form-group input {
+            width: 100%;
+            padding: 12px 14px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 500;
+            transition: var(--transition);
+            outline: none;
+        }
+        .form-group input:focus {
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 3px rgba(59,130,246,0.15);
+        }
+        .form-group input::placeholder {
+            color: var(--text-muted);
+            font-weight: 400;
+        }
+
+        .btn-predict {
+            width: 100%;
+            margin-top: 20px;
+            padding: 16px;
+            background: var(--gradient-primary);
+            border: none;
+            border-radius: var(--radius-md);
+            color: #fff;
+            font-family: 'Inter', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+        }
+        .btn-predict:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 32px rgba(59,130,246,0.35);
+        }
+        .btn-predict:active { transform: translateY(0); }
+        .btn-predict.loading {
+            pointer-events: none;
+            opacity: 0.8;
+        }
+        .btn-predict .spinner {
+            display: none;
+            width: 20px; height: 20px;
+            border: 2.5px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            margin-right: 8px;
+        }
+        .btn-predict.loading .spinner { display: inline-block; }
+        .btn-predict.loading .btn-text { display: none; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .btn-random {
+            width: 100%;
+            margin-top: 10px;
+            padding: 12px;
+            background: transparent;
+            border: 1px dashed var(--border-color);
+            border-radius: var(--radius-md);
+            color: var(--text-secondary);
+            font-family: 'Inter', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .btn-random:hover {
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+            background: rgba(6,182,212,0.05);
+        }
+
+        /* ══════════════════════════════════════════════════════════
+           RIGHT PANEL
+           ══════════════════════════════════════════════════════════ */
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        /* Result Panel */
+        .result-panel {
+            display: none;
+            animation: fadeSlideUp 0.5s ease;
+        }
+        .result-panel.visible { display: block; }
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .result-content {
+            display: flex;
+            align-items: stretch;
+            gap: 24px;
+        }
+        @media (max-width: 768px) {
+            .result-content { flex-direction: column; }
+        }
+
+        /* Classification badge */
+        .classification-box {
+            flex: 0 0 220px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            padding: 32px 24px;
+            border-radius: var(--radius-lg);
+            text-align: center;
+        }
+        .classification-box.safe { background: var(--safe-bg); border: 1px solid rgba(16,185,129,0.25); }
+        .classification-box.moderate { background: var(--moderate-bg); border: 1px solid rgba(245,158,11,0.25); }
+        .classification-box.critical { background: var(--critical-bg); border: 1px solid rgba(239,68,68,0.25); }
+
+        .class-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 24px;
+            border-radius: 100px;
+            font-weight: 800;
+            font-size: 1.1rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+        .class-badge.safe { background: var(--gradient-safe); color: #fff; box-shadow: 0 8px 24px rgba(16,185,129,0.3); }
+        .class-badge.moderate { background: var(--gradient-moderate); color: #1a1a1a; box-shadow: 0 8px 24px rgba(245,158,11,0.3); }
+        .class-badge.critical { background: var(--gradient-critical); color: #fff; box-shadow: 0 8px 24px rgba(239,68,68,0.3); animation: criticalPulse 1.5s ease-in-out infinite; }
+        @keyframes criticalPulse { 0%,100%{box-shadow:0 8px 24px rgba(239,68,68,0.3)} 50%{box-shadow:0 8px 40px rgba(239,68,68,0.6)} }
+
+        .inference-time {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        /* Treatment box */
+        .treatment-box {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .treatment-label {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+        }
+        .treatment-text {
+            font-size: 0.95rem;
+            line-height: 1.7;
+            color: var(--text-primary);
+            padding: 18px;
+            background: rgba(59,130,246,0.06);
+            border: 1px solid rgba(59,130,246,0.12);
+            border-radius: var(--radius-md);
+        }
+
+        /* Probability chart */
+        .prob-chart-wrap {
+            flex: 0 0 280px;
+            display: flex;
+            align-items: center;
+        }
+
+        /* Charts row */
+        .charts-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+        @media (max-width: 900px) {
+            .charts-row { grid-template-columns: 1fr; }
+        }
+        .chart-container {
+            position: relative;
+            height: 280px;
+        }
+
+        /* ══════════════════════════════════════════════════════════
+           ALERT LOG TABLE
+           ══════════════════════════════════════════════════════════ */
+        .alert-log { display: none; }
+        .alert-log.visible { display: block; }
+
+        .alert-table-wrap {
+            overflow-x: auto;
+            max-height: 320px;
+            overflow-y: auto;
+        }
+        .alert-table-wrap::-webkit-scrollbar { width: 6px; height: 6px; }
+        .alert-table-wrap::-webkit-scrollbar-track { background: transparent; }
+        .alert-table-wrap::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 3px; }
+
+        .alert-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.82rem;
+        }
+        .alert-table thead {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+        }
+        .alert-table th {
+            background: var(--bg-secondary);
+            padding: 12px 14px;
+            text-align: left;
+            font-weight: 700;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--border-color);
+        }
+        .alert-table td {
+            padding: 10px 14px;
+            border-bottom: 1px solid rgba(42,53,85,0.5);
+            color: var(--text-secondary);
+        }
+        .alert-table tr:hover td { background: rgba(239,68,68,0.04); }
+        .alert-table .severity {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 100px;
+            font-weight: 700;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            background: var(--critical-bg);
+            color: var(--critical-color);
+            letter-spacing: 0.5px;
+        }
+
+        /* ══════════════════════════════════════════════════════════
+           STATS BAR
+           ══════════════════════════════════════════════════════════ */
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        @media (max-width: 768px) {
+            .stats-bar { grid-template-columns: repeat(2, 1fr); }
+        }
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            text-align: center;
+            transition: var(--transition);
+        }
+        .stat-card:hover {
+            transform: translateY(-3px);
+            border-color: rgba(59,130,246,0.3);
+            box-shadow: var(--shadow-glow);
+        }
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 800;
+            background: var(--gradient-primary);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .stat-label {
+            font-size: 0.72rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        /* ══════════════════════════════════════════════════════════
+           FOOTER
+           ══════════════════════════════════════════════════════════ */
+        .app-footer {
+            text-align: center;
+            padding: 40px 0 24px;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+        .app-footer a {
+            color: var(--accent-blue);
+            text-decoration: none;
+        }
+
+        /* ══════════════════════════════════════════════════════════
+           UTILITY ANIMATIONS
+           ══════════════════════════════════════════════════════════ */
+        .fade-in {
+            animation: fadeSlideUp 0.4s ease;
+        }
+    </style>
+</head>
+<body>
+    <!-- ═══════ CRITICAL ALERT BANNER ═══════ -->
+    <div id="critical-banner">
+        <span>⚠️ CRITICAL WATER QUALITY DETECTED — Immediate treatment action required!</span>
+        <button class="close-btn" onclick="closeBanner()" aria-label="Close alert">✕</button>
+    </div>
+
+    <div class="app-container">
+        <!-- ═══════ HEADER ═══════ -->
+        <header class="app-header">
+            <div class="brand">
+                <div class="logo">💧</div>
+                <div>
+                    <h1>Smart Wastewater Monitor</h1>
+                    <div class="subtitle">Team Pootugallu — CINTEL &amp; NWC</div>
+                </div>
+            </div>
+            <div class="header-status">
+                <div class="status-dot" id="api-status-dot"></div>
+                <span id="api-status-text" style="font-size:0.8rem;font-weight:600;color:var(--text-secondary)">Checking API...</span>
+            </div>
+        </header>
+
+        <!-- ═══════ STATS BAR ═══════ -->
+        <div class="stats-bar">
+            <div class="stat-card">
+                <div class="stat-value" id="stat-total">0</div>
+                <div class="stat-label">Total Readings</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stat-safe" style="background:var(--gradient-safe);-webkit-background-clip:text;-webkit-text-fill-color:transparent">0</div>
+                <div class="stat-label">Safe</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stat-moderate" style="background:var(--gradient-moderate);-webkit-background-clip:text;-webkit-text-fill-color:transparent">0</div>
+                <div class="stat-label">Moderate</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stat-critical" style="background:var(--gradient-critical);-webkit-background-clip:text;-webkit-text-fill-color:transparent">0</div>
+                <div class="stat-label">Critical Alerts</div>
+            </div>
+        </div>
+
+        <!-- ═══════ MAIN DASHBOARD GRID ═══════ -->
+        <div class="dashboard-grid">
+            <!-- LEFT: Input Form -->
+            <div>
+                <div class="card">
+                    <div class="card-title"><span class="icon">🧪</span> Water Parameters</div>
+                    <form id="predict-form" onsubmit="handlePredict(event)">
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label for="input-ph">pH <span class="unit">(0–14)</span></label>
+                                <input type="number" id="input-ph" step="any" min="0" max="14" placeholder="7.2" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="input-tds">TDS <span class="unit">(mg/L)</span></label>
+                                <input type="number" id="input-tds" step="any" min="0" placeholder="350" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="input-do">DO <span class="unit">(mg/L)</span></label>
+                                <input type="number" id="input-do" step="any" min="0" placeholder="6.5" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="input-temp">Temperature <span class="unit">(°C)</span></label>
+                                <input type="number" id="input-temp" step="any" placeholder="25" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="input-bod">BOD <span class="unit">(mg/L)</span></label>
+                                <input type="number" id="input-bod" step="any" min="0" placeholder="3" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="input-cod">COD <span class="unit">(mg/L)</span></label>
+                                <input type="number" id="input-cod" step="any" min="0" placeholder="45" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn-predict" id="btn-predict">
+                            <span class="spinner"></span>
+                            <span class="btn-text">⚡ Analyze Water Quality</span>
+                        </button>
+                    </form>
+                    <button class="btn-random" onclick="fillRandom()">🎲 Fill Random Sample</button>
+                </div>
+
+                <!-- Alert Log (below form on left) -->
+                <div class="card alert-log" id="alert-log-card" style="margin-top:24px">
+                    <div class="card-title"><span class="icon">🚨</span> Critical Alert Log</div>
+                    <div class="alert-table-wrap">
+                        <table class="alert-table" id="alert-table">
+                            <thead>
+                                <tr>
+                                    <th>Timestamp</th>
+                                    <th>pH</th>
+                                    <th>TDS</th>
+                                    <th>DO</th>
+                                    <th>Temp</th>
+                                    <th>BOD</th>
+                                    <th>COD</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="alert-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT: Results + Charts -->
+            <div class="right-panel">
+                <!-- Result Panel -->
+                <div class="card result-panel" id="result-panel">
+                    <div class="card-title"><span class="icon">📊</span> Analysis Result</div>
+                    <div class="result-content">
+                        <div class="classification-box" id="class-box">
+                            <div class="class-badge" id="class-badge">—</div>
+                            <div class="inference-time" id="inference-time"></div>
+                        </div>
+                        <div class="treatment-box">
+                            <div class="treatment-label">💊 Recommended Treatment</div>
+                            <div class="treatment-text" id="treatment-text">Submit a reading to see the AI recommendation.</div>
+                        </div>
+                        <div class="prob-chart-wrap">
+                            <canvas id="prob-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts Row -->
+                <div class="charts-row">
+                    <div class="card">
+                        <div class="card-title"><span class="icon">📈</span> Parameter History — pH, DO, Temp</div>
+                        <div class="chart-container">
+                            <canvas id="history-chart-1"></canvas>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title"><span class="icon">📉</span> Parameter History — TDS, BOD, COD</div>
+                        <div class="chart-container">
+                            <canvas id="history-chart-2"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════ FOOTER ═══════ -->
+        <footer class="app-footer">
+            Smart Industrial Wastewater Monitoring System &copy; 2026 — Team Pootugallu (CINTEL &amp; AIML)<br>
+            Powered by XGBoost + FastAPI + Chart.js
+        </footer>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         JAVASCRIPT — Application Logic
+         ═══════════════════════════════════════════════════════════ -->
+    <script>
+        // ── Configuration ─────────────────────────────────────────
+        const API_BASE = window.location.origin !== "null" && !window.location.origin.startsWith("file://")
+            ? window.location.origin
+            : "http://localhost:8000";
+        const MAX_HISTORY = 20;
+
+        // ── State ─────────────────────────────────────────────────
+        const history = { pH: [], TDS: [], DO: [], Temperature: [], BOD: [], COD: [], labels: [] };
+        const stats = { total: 0, safe: 0, moderate: 0, critical: 0 };
+        const alerts = [];
+
+        // ── Chart instances ───────────────────────────────────────
+        let probChart = null;
+        let histChart1 = null;
+        let histChart2 = null;
+
+        // ── Chart.js global defaults ──────────────────────────────
+        Chart.defaults.color = "#8b98b8";
+        Chart.defaults.borderColor = "rgba(42,53,85,0.5)";
+        Chart.defaults.font.family = "'Inter', sans-serif";
+
+        // ══════════════════════════════════════════════════════════
+        // HEALTH CHECK
+        // ══════════════════════════════════════════════════════════
+        async function checkHealth() {
+            try {
+                const res = await fetch(`${API_BASE}/health`, { signal: AbortSignal.timeout(3000) });
+                const data = await res.json();
+                if (data.status === "ok" && data.model_loaded) {
+                    document.getElementById("api-status-dot").classList.remove("offline");
+                    document.getElementById("api-status-text").textContent = "API Online";
+                    document.getElementById("api-status-text").style.color = "var(--accent-green)";
+                } else {
+                    throw new Error("Model not loaded");
+                }
+            } catch {
+                document.getElementById("api-status-dot").classList.add("offline");
+                document.getElementById("api-status-text").textContent = "API Offline";
+                document.getElementById("api-status-text").style.color = "var(--accent-red)";
+            }
+        }
+        checkHealth();
+        setInterval(checkHealth, 15000);
+
+        // ══════════════════════════════════════════════════════════
+        // PREDICTION
+        // ══════════════════════════════════════════════════════════
+        async function handlePredict(e) {
+            e.preventDefault();
+            const btn = document.getElementById("btn-predict");
+            btn.classList.add("loading");
+
+            const payload = {
+                pH: parseFloat(document.getElementById("input-ph").value),
+                TDS: parseFloat(document.getElementById("input-tds").value),
+                DO: parseFloat(document.getElementById("input-do").value),
+                Temperature: parseFloat(document.getElementById("input-temp").value),
+                BOD: parseFloat(document.getElementById("input-bod").value),
+                COD: parseFloat(document.getElementById("input-cod").value),
+            };
+
+            try {
+                const res = await fetch(`${API_BASE}/predict`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload),
+                });
+
+                if (!res.ok) {
+                    const err = await res.json();
+                    throw new Error(err.detail || "Prediction failed");
+                }
+
+                const result = await res.json();
+                displayResult(result, payload);
+                updateHistory(payload, result);
+                updateStats(result.classification);
+
+                if (result.classification === "Critical") {
+                    showCriticalAlert(payload);
+                }
+            } catch (err) {
+                alert("❌ Error: " + err.message + "\n\nMake sure the API is running on localhost:8000");
+            } finally {
+                btn.classList.remove("loading");
+            }
+        }
+
+        // ══════════════════════════════════════════════════════════
+        // DISPLAY RESULT
+        // ══════════════════════════════════════════════════════════
+        function displayResult(result, payload) {
+            const panel = document.getElementById("result-panel");
+            panel.classList.add("visible");
+
+            const classBox = document.getElementById("class-box");
+            const badge = document.getElementById("class-badge");
+            const cls = result.classification.toLowerCase();
+
+            classBox.className = "classification-box " + cls;
+            badge.className = "class-badge " + cls;
+
+            const icons = { safe: "✅", moderate: "⚠️", critical: "🔴" };
+            badge.textContent = `${icons[cls]} ${result.classification}`;
+
+            document.getElementById("inference-time").textContent = `Inference: ${result.inference_time_ms}ms`;
+            document.getElementById("treatment-text").textContent = result.treatment;
+
+            updateProbChart(result.probabilities);
+        }
+
+        // ══════════════════════════════════════════════════════════
+        // PROBABILITY CHART
+        // ══════════════════════════════════════════════════════════
+        function updateProbChart(probs) {
+            const ctx = document.getElementById("prob-chart");
+            const data = {
+                labels: ["Safe", "Moderate", "Critical"],
+                datasets: [{
+                    data: [probs.Safe, probs.Moderate, probs.Critical],
+                    backgroundColor: [
+                        "rgba(16, 185, 129, 0.85)",
+                        "rgba(245, 158, 11, 0.85)",
+                        "rgba(239, 68, 68, 0.85)",
+                    ],
+                    borderColor: [
+                        "rgba(16, 185, 129, 1)",
+                        "rgba(245, 158, 11, 1)",
+                        "rgba(239, 68, 68, 1)",
+                    ],
+                    borderWidth: 2,
+                    borderRadius: 6,
+                    barPercentage: 0.65,
+                }],
+            };
+
+            if (probChart) {
+                probChart.data = data;
+                probChart.update("active");
+            } else {
+                probChart = new Chart(ctx, {
+                    type: "bar",
+                    data,
+                    options: {
+                        indexAxis: "y",
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: { label: (ctx) => `${ctx.raw.toFixed(1)}%` },
+                            },
+                        },
+                        scales: {
+                            x: {
+                                min: 0, max: 100,
+                                ticks: { callback: (v) => v + "%" },
+                                grid: { color: "rgba(42,53,85,0.3)" },
+                            },
+                            y: {
+                                grid: { display: false },
+                            },
+                        },
+                    },
+                });
+            }
+        }
+
+        // ══════════════════════════════════════════════════════════
+        // HISTORY CHARTS
+        // ══════════════════════════════════════════════════════════
+        function initHistoryCharts() {
+            const commonOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: "index", intersect: false },
+                plugins: {
+                    legend: {
+                        position: "bottom",
+                        labels: { usePointStyle: true, pointStyle: "circle", padding: 16, font: { size: 11 } },
+                    },
+                },
+                scales: {
+                    x: {
+                        display: true,
+                        ticks: { maxTicksLimit: 10, font: { size: 10 } },
+                        grid: { color: "rgba(42,53,85,0.2)" },
+                    },
+                    y: {
+                        grid: { color: "rgba(42,53,85,0.2)" },
+                        ticks: { font: { size: 10 } },
+                    },
+                },
+                elements: {
+                    line: { tension: 0.35, borderWidth: 2.5 },
+                    point: { radius: 3, hoverRadius: 6 },
+                },
+            };
+
+            // Chart 1: pH, DO, Temperature
+            histChart1 = new Chart(document.getElementById("history-chart-1"), {
+                type: "line",
+                data: {
+                    labels: [],
+                    datasets: [
+                        { label: "pH", data: [], borderColor: "#8b5cf6", backgroundColor: "rgba(139,92,246,0.1)", fill: false },
+                        { label: "DO (mg/L)", data: [], borderColor: "#06b6d4", backgroundColor: "rgba(6,182,212,0.1)", fill: false },
+                        { label: "Temp (°C)", data: [], borderColor: "#f59e0b", backgroundColor: "rgba(245,158,11,0.1)", fill: false },
+                    ],
+                },
+                options: { ...commonOptions },
+            });
+
+            // Chart 2: TDS, BOD, COD
+            histChart2 = new Chart(document.getElementById("history-chart-2"), {
+                type: "line",
+                data: {
+                    labels: [],
+                    datasets: [
+                        { label: "TDS (mg/L)", data: [], borderColor: "#3b82f6", backgroundColor: "rgba(59,130,246,0.1)", fill: false },
+                        { label: "BOD (mg/L)", data: [], borderColor: "#10b981", backgroundColor: "rgba(16,185,129,0.1)", fill: false },
+                        { label: "COD (mg/L)", data: [], borderColor: "#ef4444", backgroundColor: "rgba(239,68,68,0.1)", fill: false },
+                    ],
+                },
+                options: { ...commonOptions },
+            });
+        }
+        initHistoryCharts();
+
+        function updateHistory(payload, result) {
+            const label = `#${stats.total + 1}`;
+            history.labels.push(label);
+            history.pH.push(payload.pH);
+            history.TDS.push(payload.TDS);
+            history.DO.push(payload.DO);
+            history.Temperature.push(payload.Temperature);
+            history.BOD.push(payload.BOD);
+            history.COD.push(payload.COD);
+
+            // Trim to MAX_HISTORY
+            const keys = ["labels", "pH", "TDS", "DO", "Temperature", "BOD", "COD"];
+            keys.forEach(k => {
+                if (history[k].length > MAX_HISTORY) history[k].shift();
+            });
+
+            // Update chart 1
+            histChart1.data.labels = [...history.labels];
+            histChart1.data.datasets[0].data = [...history.pH];
+            histChart1.data.datasets[1].data = [...history.DO];
+            histChart1.data.datasets[2].data = [...history.Temperature];
+            histChart1.update("active");
+
+            // Update chart 2
+            histChart2.data.labels = [...history.labels];
+            histChart2.data.datasets[0].data = [...history.TDS];
+            histChart2.data.datasets[1].data = [...history.BOD];
+            histChart2.data.datasets[2].data = [...history.COD];
+            histChart2.update("active");
+        }
+
+        // ══════════════════════════════════════════════════════════
+        // STATS
+        // ══════════════════════════════════════════════════════════
+        function updateStats(classification) {
+            stats.total++;
+            stats[classification.toLowerCase()]++;
+            document.getElementById("stat-total").textContent = stats.total;
+            document.getElementById("stat-safe").textContent = stats.safe;
+            document.getElementById("stat-moderate").textContent = stats.moderate;
+            document.getElementById("stat-critical").textContent = stats.critical;
+        }
+
+        // ══════════════════════════════════════════════════════════
+        // ALERTS
+        // ══════════════════════════════════════════════════════════
+        function showCriticalAlert(payload) {
+            // Show banner
+            const banner = document.getElementById("critical-banner");
+            banner.classList.add("show");
+            document.querySelector(".app-container").style.paddingTop = "60px";
+
+            // Show alert log
+            const logCard = document.getElementById("alert-log-card");
+            logCard.classList.add("visible");
+
+            // Add row
+            const tbody = document.getElementById("alert-tbody");
+            const row = document.createElement("tr");
+            row.className = "fade-in";
+            const now = new Date().toLocaleString();
+            row.innerHTML = `
+                <td>${now}</td>
+                <td>${payload.pH}</td>
+                <td>${payload.TDS}</td>
+                <td>${payload.DO}</td>
+                <td>${payload.Temperature}</td>
+                <td>${payload.BOD}</td>
+                <td>${payload.COD}</td>
+                <td><span class="severity">Critical</span></td>
+            `;
+            tbody.insertBefore(row, tbody.firstChild);
+        }
+
+        function closeBanner() {
+            document.getElementById("critical-banner").classList.remove("show");
+            document.querySelector(".app-container").style.paddingTop = "0";
+        }
+
+        // ══════════════════════════════════════════════════════════
+        // RANDOM SAMPLE FILLER
+        // ══════════════════════════════════════════════════════════
+        function fillRandom() {
+            const profiles = [
+                // Safe
+                { pH: [6.5,8.5], TDS: [100,500], DO: [6,9], Temp: [20,28], BOD: [1,5], COD: [20,60] },
+                // Moderate
+                { pH: [5.5,6.5], TDS: [500,1200], DO: [3,6], Temp: [28,36], BOD: [5,20], COD: [60,200] },
+                // Critical
+                { pH: [2,5], TDS: [1200,3000], DO: [0.5,3], Temp: [36,50], BOD: [20,80], COD: [200,600] },
+            ];
+            const profile = profiles[Math.floor(Math.random() * 3)];
+            const rand = (min, max) => +(min + Math.random() * (max - min)).toFixed(2);
+
+            document.getElementById("input-ph").value = rand(...profile.pH);
+            document.getElementById("input-tds").value = rand(...profile.TDS);
+            document.getElementById("input-do").value = rand(...profile.DO);
+            document.getElementById("input-temp").value = rand(...profile.Temp);
+            document.getElementById("input-bod").value = rand(...profile.BOD);
+            document.getElementById("input-cod").value = rand(...profile.COD);
+        }
+    </script>
+</body>
+</html>
